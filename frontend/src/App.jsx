@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import { load } from '@cashfreepayments/cashfree-js'
+import { io } from 'socket.io-client'
 import { FiMenu, FiUser, FiX } from 'react-icons/fi'
 import wowLogo from './assets/wow-mens-parlour-logo.jpeg'
 import './App.css'
@@ -121,19 +123,38 @@ function CollectionPage({ type }) {
   const path = type === 'services' ? '/services' : type === 'providers' ? '/providers' : '/memberships'
   const { data, loading, error } = useCollection(path)
   const titles = { services: 'All services', providers: 'Approved providers', memberships: 'Membership plans' }
+  const [purchaseMessage, setPurchaseMessage] = useState('')
+
+  const purchaseMembership = async (item) => {
+    setPurchaseMessage('')
+    try {
+      const { data } = await api.post('/memberships/purchase', { planId: item._id })
+      const cashfree = await load({
+        mode: (import.meta.env.VITE_CASHFREE_ENVIRONMENT || 'sandbox').toLowerCase()
+      })
+      if (!cashfree) throw new Error('Cashfree checkout could not be loaded')
+      cashfree.checkout({
+        paymentSessionId: data.paymentSessionId,
+        redirectTarget: '_self'
+      })
+    } catch (error) {
+      setPurchaseMessage(error.response?.data?.message || error.message || 'Unable to start payment')
+    }
+  }
   return (
     <main className="inner-page">
       <div className="page-title"><p className="eyebrow">DISCOVER</p><h1>{titles[type]}</h1></div>
       {loading && <p className="state">Loading...</p>}
       {error && <p className="state error">{error}</p>}
       {!loading && !data.length && <p className="state">No records are available yet.</p>}
+      {purchaseMessage && <p className="state error">{purchaseMessage}</p>}
       <div className={type === 'memberships' ? 'membership-grid' : 'card-grid'}>
         {data.map((item) => type === 'services' ? (
           <article className="service-card" key={item._id}><div className="card-art">{item.category?.[0]}</div><p className="category">{item.category}</p><h3>{item.name}</h3><p>{item.description}</p><div className="card-bottom"><strong>₹{item.discountPrice ?? item.originalPrice}</strong><span>{item.duration} min</span></div></article>
         ) : type === 'providers' ? (
           <article className="provider-card" key={item._id}><div className="avatar">{item.fullName?.[0]}</div><h3>{item.businessName}</h3><p>{item.city}</p><a className="call-link" href={`tel:+91${item.phone}`}>Call Now</a></article>
         ) : (
-          <article className="membership-card" key={item._id}><h3>{item.name}</h3><strong>₹{item.price}</strong><p>{item.validityDays} days validity</p><p>{item.eligibleDiscountPercent}% eligible discount</p><ul>{item.benefits?.map((benefit, i) => <li key={i}>{benefit}</li>)}</ul><Link className="primary" to="/login">Buy Membership</Link></article>
+          <article className="membership-card" key={item._id}><h3>{item.name}</h3><strong>₹{item.price}</strong><p>{item.validityDays} days validity</p><p>{item.eligibleDiscountPercent}% eligible discount</p><ul>{item.benefits?.map((benefit, i) => <li key={i}>{benefit}</li>)}</ul><button className="primary" type="button" onClick={() => purchaseMembership(item)}>Buy / Renew Membership</button></article>
         ))}
       </div>
     </main>
@@ -252,12 +273,101 @@ function Login() {
 function Account() {
   const [user, setUser] = useState(null)
   const [error, setError] = useState('')
+  const [membershipStatus, setMembershipStatus] = useState(null)
   useEffect(() => {
     api.get('/auth/me').then(({ data }) => setUser(data)).catch((err) => setError(err.response?.data?.message || 'Please login'))
+    api.get('/memberships/customer/status').then(({ data }) => setMembershipStatus(data)).catch(() => {})
   }, [])
   if (error) return <main className="inner-page"><p className="state error">{error}</p><Link className="primary" to="/login">Login</Link></main>
   if (!user) return <main className="inner-page"><p className="state">Loading account...</p></main>
-  return <main className="inner-page"><div className="account-card"><div className="avatar">{user.name?.[0]}</div><h1>{user.name}</h1><p>{user.phone}</p><p>{user.role}</p></div></main>
+  const membership = membershipStatus?.membership
+  return (
+    <main className="inner-page">
+      <div className="account-card">
+        <div className="avatar">{user.name?.[0]}</div><h1>{user.name}</h1><p>{user.phone}</p><p>{user.role}</p>
+        {membership ? (
+          <div className="membership-status">
+            <p className="eyebrow">MEMBERSHIP</p>
+            <h2>{membership.planName || membership.plan?.name}</h2>
+            <p>Status: <strong>{membership.status}</strong></p>
+            <p>Expires: {new Date(membership.expiresAt).toLocaleDateString('en-IN')}</p>
+            {membership.status === 'EXPIRED' && <Link className="primary" to="/memberships">Renew Membership</Link>}
+          </div>
+        ) : <p>No membership purchased.</p>}
+      </div>
+    </main>
+  )
+}
+
+function AdminMemberships() {
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [transactions, setTransactions] = useState([])
+  const [revenue, setRevenue] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const socket = io(import.meta.env.VITE_API_URL?.replace(/\/api$/, '') || 'http://localhost:5000')
+    socket.on('connect', () => socket.emit('join:admin'))
+    socket.on('admin:notification', (notification) => {
+      setNotifications((current) => [notification, ...current])
+      setUnreadCount((count) => count + 1)
+    })
+
+    Promise.all([
+      api.get('/memberships/admin/notifications'),
+      api.get('/memberships/admin/transactions'),
+      api.get('/memberships/admin/revenue')
+    ]).then(([noticeResponse, transactionResponse, revenueResponse]) => {
+      setNotifications(noticeResponse.data.items)
+      setUnreadCount(noticeResponse.data.unreadCount)
+      setTransactions(transactionResponse.data.items)
+      setRevenue(revenueResponse.data)
+    }).catch((err) => setError(err.response?.data?.message || 'Unable to load admin membership data'))
+
+    return () => socket.disconnect()
+  }, [])
+
+  const markRead = async (id) => {
+    await api.patch(`/memberships/admin/notifications/${id}/read`)
+    setNotifications((current) => current.map((item) => item._id === id ? { ...item, read: true } : item))
+    setUnreadCount((count) => Math.max(count - 1, 0))
+  }
+
+  return (
+    <main className="inner-page admin-memberships">
+      <div className="page-title"><p className="eyebrow">ADMIN</p><h1>Membership Payments</h1></div>
+      {error && <p className="state error">{error}</p>}
+      <div className="admin-stat-grid">
+        <article><p>Unread notifications</p><strong>{unreadCount}</strong></article>
+        <article><p>Total membership revenue</p><strong>₹{revenue?.totalRevenue || 0}</strong></article>
+        <article><p>Successful payments</p><strong>{revenue?.transactions || 0}</strong></article>
+        <article><p>Renewals</p><strong>{revenue?.renewals || 0}</strong></article>
+      </div>
+      <section className="admin-section">
+        <h2>Notifications</h2>
+        {notifications.map((item) => (
+          <article className={item.read ? 'notification-card read' : 'notification-card'} key={item._id}>
+            <h3>{item.title}</h3>
+            <p>{item.message}</p>
+            {!item.read && <button type="button" onClick={() => markRead(item._id)}>Mark as read</button>}
+          </article>
+        ))}
+      </section>
+      <section className="admin-section">
+        <h2>Payment history</h2>
+        <div className="transaction-list">
+          {transactions.map((item) => (
+            <article key={item._id}>
+              <div><strong>{item.customerName}</strong><span>{item.mobileNumber}</span></div>
+              <div><strong>{item.planName}</strong><span>₹{item.planPrice}</span></div>
+              <div><strong>{item.paymentStatus}</strong><span>{item.cashfreePaymentId || item.cashfreeOrderId}</span></div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </main>
+  )
 }
 
 function App() {
@@ -272,6 +382,7 @@ function App() {
         <Route path="/about" element={<About />} />
         <Route path="/login" element={<Login />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/admin/memberships" element={<AdminMemberships />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

@@ -40,6 +40,11 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID |
 | `PAYMENT_PROVIDER_*` | Real payment gateway credentials |
 | `EMAIL_PROVIDER_API_KEY` | Transactional email credential |
+| `CASHFREE_APP_ID` | Cashfree merchant App ID |
+| `CASHFREE_SECRET_KEY` | Cashfree merchant secret key; never expose in frontend |
+| `CASHFREE_ENVIRONMENT` | `SANDBOX` or `PRODUCTION` |
+| `CASHFREE_WEBHOOK_SECRET` | Reserved for merchant webhook configuration reference |
+| `FRONTEND_PAYMENT_RETURN_URL` | Public frontend membership return URL |
 
 ## API areas
 
@@ -59,5 +64,10 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Deploy `backend` to Render with all secrets configured in the Render environment.
 - Configure MongoDB Atlas network access and database credentials.
 - Configure Cloudinary, an SMS provider, Google OAuth, a payment provider, and transactional email before enabling those features.
+- Configure Cashfree with the owner's merchant credentials. Set `CASHFREE_ENVIRONMENT=SANDBOX` for testing or `PRODUCTION` after activation.
+- Register `https://<backend-host>/api/memberships/cashfree/webhook` in the Cashfree merchant dashboard.
+- Set `FRONTEND_PAYMENT_RETURN_URL` to the public `/memberships` page URL.
+- Restart the backend after changing Cashfree credentials.
+- Membership payments remain in the owner's registered Cashfree account. Easy Split/provider settlement is not enabled by this implementation.
 
 No demo, fake, or seeded business records are included.

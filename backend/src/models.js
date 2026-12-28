@@ -130,11 +130,66 @@ const customerMembershipSchema = new Schema({
   customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   plan: { type: Schema.Types.ObjectId, ref: 'MembershipPlan', required: true },
   purchasePrice: Number,
+  planName: String,
+  validityDays: Number,
+  eligibleDiscountPercent: Number,
+  maxBookingDiscount: Number,
   startsAt: { type: Date, default: Date.now },
   expiresAt: { type: Date, required: true },
-  status: { type: String, enum: ['ACTIVE','EXPIRED','CANCELLED'], default: 'ACTIVE' }
+  status: { type: String, enum: ['ACTIVE','EXPIRED','CANCELLED','PENDING'], default: 'PENDING' },
+  transaction: { type: Schema.Types.ObjectId, ref: 'MembershipTransaction' }
 }, timestamps);
 customerMembershipSchema.index({ customer: 1, status: 1, expiresAt: 1 });
+
+const membershipTransactionSchema = new Schema({
+  customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  customerName: { type: String, required: true },
+  mobileNumber: { type: String, required: true },
+  emailAddress: String,
+  plan: { type: Schema.Types.ObjectId, ref: 'MembershipPlan', required: true },
+  planName: { type: String, required: true },
+  planPrice: { type: Number, required: true },
+  validityDays: { type: Number, required: true },
+  eligibleDiscountPercent: { type: Number, required: true },
+  maxBookingDiscount: { type: Number, default: 0 },
+  cashfreeOrderId: { type: String, required: true, unique: true, index: true },
+  cashfreePaymentId: { type: String, sparse: true, unique: true },
+  paymentStatus: { type: String, enum: ['PENDING','PROCESSING','SUCCESS','FAILED'], default: 'PENDING', index: true },
+  transactionType: { type: String, enum: ['PURCHASE','RENEWAL'], required: true },
+  previousMembership: { type: Schema.Types.ObjectId, ref: 'CustomerMembership' },
+  membership: { type: Schema.Types.ObjectId, ref: 'CustomerMembership' },
+  ownerSettlementAmount: { type: Number, default: 0 },
+  providerSettlementAmount: { type: Number, default: 0 },
+  webhookPayload: Schema.Types.Mixed,
+  paidAt: Date
+}, timestamps);
+membershipTransactionSchema.index({ customer: 1, createdAt: -1 });
+membershipTransactionSchema.index({ paymentStatus: 1, createdAt: -1 });
+
+const membershipRenewalSchema = new Schema({
+  customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  previousMembership: { type: Schema.Types.ObjectId, ref: 'CustomerMembership' },
+  newMembership: { type: Schema.Types.ObjectId, ref: 'CustomerMembership', required: true },
+  plan: { type: Schema.Types.ObjectId, ref: 'MembershipPlan', required: true },
+  transaction: { type: Schema.Types.ObjectId, ref: 'MembershipTransaction', required: true },
+  previousExpiryDate: Date,
+  newStartDate: { type: Date, required: true },
+  newExpiryDate: { type: Date, required: true }
+}, timestamps);
+membershipRenewalSchema.index({ customer: 1, createdAt: -1 });
+
+const adminNotificationSchema = new Schema({
+  type: { type: String, required: true },
+  title: { type: String, required: true },
+  message: { type: String, required: true },
+  customer: { type: Schema.Types.ObjectId, ref: 'User' },
+  transaction: { type: Schema.Types.ObjectId, ref: 'MembershipTransaction' },
+  metadata: Schema.Types.Mixed,
+  read: { type: Boolean, default: false },
+  readAt: Date,
+  readBy: { type: Schema.Types.ObjectId, ref: 'User' }
+}, timestamps);
+adminNotificationSchema.index({ read: 1, createdAt: -1 });
 
 const reviewSchema = new Schema({
   customer: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -197,6 +252,9 @@ module.exports = {
   Booking: models.Booking || model('Booking', bookingSchema),
   MembershipPlan: models.MembershipPlan || model('MembershipPlan', membershipPlanSchema),
   CustomerMembership: models.CustomerMembership || model('CustomerMembership', customerMembershipSchema),
+  MembershipTransaction: models.MembershipTransaction || model('MembershipTransaction', membershipTransactionSchema),
+  MembershipRenewalHistory: models.MembershipRenewalHistory || model('MembershipRenewalHistory', membershipRenewalSchema),
+  AdminNotification: models.AdminNotification || model('AdminNotification', adminNotificationSchema),
   Review: models.Review || model('Review', reviewSchema),
   Media: models.Media || model('Media', mediaSchema),
   Notification: models.Notification || model('Notification', notificationSchema),

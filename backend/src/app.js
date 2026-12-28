@@ -19,11 +19,17 @@ const {
 } = require('./models');
 const { authenticate, authorize, validate } = require('./middleware');
 const { createOtpRequest, storeOtp, verifyOtp } = require('./authStore');
+const membershipRoutes = require('./membershipRoutes');
 
 const app = express();
 app.use(helmet());
 app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, _res, buffer) => {
+    if (req.originalUrl === '/api/memberships/cashfree/webhook') req.rawBody = buffer;
+  }
+}));
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
@@ -61,6 +67,7 @@ const pagination = (req) => ({
 });
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.use('/api/memberships', membershipRoutes);
 
 app.post('/api/auth/send-otp', rateLimit({ windowMs: 60 * 1000, limit: 5 }), validate(z.object({
   phone: z.string().regex(/^[6-9]\d{9}$/)
