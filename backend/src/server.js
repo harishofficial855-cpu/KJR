@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const http = require('http');
 const { Server } = require('socket.io');
 const app = require('./app');
-const { CustomerMembership, Notification } = require('./src/models');
+const { CustomerMembership, Notification } = require('./models');
 
 const port = process.env.PORT || 5000;
 
