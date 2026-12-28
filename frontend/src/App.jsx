@@ -51,7 +51,7 @@ function Footer() {
         <span>WOW Men's Beauty Parlour</span>
       </div>
       <div className="footer-contact">
-        <a href="tel:+919949243504">9949243504</a>
+        <a href="tel:+919440831237">+91-9440831237</a>
         <a href="mailto:jithendark420@gmail.com">jithendark420@gmail.com</a>
         <a href="https://instagram.com/wow_mens_parlour_warangal" target="_blank" rel="noreferrer">@wow_mens_parlour_warangal</a>
       </div>
@@ -233,7 +233,7 @@ function About() {
           </p>
           <div className="hero-actions">
             <Link className="primary" to="/services">Explore Services</Link>
-            <a className="secondary" href="tel:+919949243504">Call Now</a>
+            <a className="secondary" href="tel:+919440831237">Call Now</a>
           </div>
         </section>
       </main>
