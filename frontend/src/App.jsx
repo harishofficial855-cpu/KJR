@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { FiCalendar, FiMenu, FiSearch, FiUser, FiX } from 'react-icons/fi'
+import { FiMenu, FiUser, FiX } from 'react-icons/fi'
+import wowLogo from './assets/wow-mens-parlour-logo.jpeg'
 import './App.css'
 
 const api = axios.create({
@@ -13,7 +14,10 @@ function Header() {
   const [open, setOpen] = useState(false)
   return (
     <header className="header">
-      <Link className="brand" to="/" aria-label="Beauty Parlour home"><span>K</span> KJR Beauty</Link>
+      <Link className="brand" to="/" aria-label="WOW Men's Beauty Parlour home">
+        <img src={wowLogo} alt="WOW Men's Beauty Parlour" />
+        <span>WOW Men's Beauty Parlour</span>
+      </Link>
       <button className="menu-btn" onClick={() => setOpen(!open)} aria-label="Toggle navigation">{open ? <FiX /> : <FiMenu />}</button>
       <nav className={open ? 'nav open' : 'nav'}>
         <Link to="/" onClick={() => setOpen(false)}>Home</Link>
@@ -29,9 +33,16 @@ function Header() {
 function Footer() {
   return (
     <footer>
-      <div className="brand footer-brand"><span>K</span> KJR Beauty</div>
-      <p>Beauty and grooming management platform.</p>
-      <p>© {new Date().getFullYear()} KJR</p>
+      <div className="brand footer-brand">
+        <img src={wowLogo} alt="WOW Men's Beauty Parlour" />
+        <span>WOW Men's Beauty Parlour</span>
+      </div>
+      <div className="footer-contact">
+        <a href="tel:+919949243504">9949243504</a>
+        <a href="mailto:jithendark420@gmail.com">jithendark420@gmail.com</a>
+        <a href="https://instagram.com/wow_mens_parlour_warangal" target="_blank" rel="noreferrer">@wow_mens_parlour_warangal</a>
+      </div>
+      <p>© {new Date().getFullYear()} WOW Men's Beauty Parlour</p>
     </footer>
   )
 }
@@ -68,8 +79,8 @@ function Home() {
               <Link className="secondary" to="/providers">Find a Provider</Link>
             </div>
           </div>
-          <div className="hero-card" role="img" aria-label="Professional beauty salon">
-            <div className="hero-ring"><div className="search-pill"><FiSearch /><span>Search by service or area</span></div></div>
+          <div className="hero-card">
+            <img src={wowLogo} alt="WOW Men's Beauty Parlour logo" />
           </div>
         </section>
         <section className="section">
