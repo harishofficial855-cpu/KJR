@@ -24,6 +24,7 @@ function Header() {
         <Link to="/services" onClick={() => setOpen(false)}>Services</Link>
         <Link to="/providers" onClick={() => setOpen(false)}>Providers</Link>
         <Link to="/memberships" onClick={() => setOpen(false)}>Memberships</Link>
+        <Link to="/about" onClick={() => setOpen(false)}>About</Link>
         <Link to="/login" className="login-link" onClick={() => setOpen(false)}><FiUser /> Login</Link>
       </nav>
     </header>
@@ -139,6 +140,77 @@ function CollectionPage({ type }) {
   )
 }
 
+function About() {
+  return (
+    <>
+      <main className="about-page">
+        <section className="about-hero">
+          <div className="about-logo">
+            <img src={wowLogo} alt="WOW Men's Beauty Parlour" />
+          </div>
+          <div className="about-copy">
+            <p className="eyebrow">ABOUT WOW MEN'S BEAUTY PARLOUR</p>
+            <h1>Your Style, Your Confidence, Your Personality!</h1>
+            <p>
+              Welcome to WOW Men's Beauty Parlour, the perfect destination for men who want to look stylish,
+              smart, confident and well-groomed. We believe that every man deserves a perfect look that
+              reflects his personality and lifestyle.
+            </p>
+            <p>
+              Our beauty parlour offers a wide range of professional men's grooming, hair care, skin care and
+              styling services designed to give you a fresh and attractive appearance. From modern haircuts
+              and trendy hairstyles to professional beard trimming, beard shaping, clean shaving and premium
+              hair styling, we focus on delivering the best results according to your preferences.
+            </p>
+          </div>
+        </section>
+
+        <section className="about-details">
+          <div className="about-card">
+            <p className="eyebrow">OUR SERVICES</p>
+            <h2>Complete Grooming Solutions</h2>
+            <p>
+              Our services include refreshing facials, skin treatments, face clean-ups, hair spa, head
+              massages and complete grooming solutions to help you maintain healthy hair and glowing skin.
+            </p>
+          </div>
+          <div className="about-card">
+            <p className="eyebrow">OUR COMMITMENT</p>
+            <h2>Style with Care and Precision</h2>
+            <p>
+              Our professional team gives personal attention to every customer, understands their style
+              requirements and provides suitable grooming services with care and precision. We maintain
+              cleanliness, hygiene and a comfortable atmosphere to ensure a pleasant experience for every visitor.
+            </p>
+          </div>
+          <div className="about-card">
+            <p className="eyebrow">FOR EVERY OCCASION</p>
+            <h2>Look Your Best, Every Day</h2>
+            <p>
+              Whether you are preparing for a special occasion, wedding, birthday party, office meeting,
+              festival or simply want to upgrade your everyday look, WOW Men's Beauty Parlour is here to
+              make you look your best.
+            </p>
+          </div>
+        </section>
+
+        <section className="about-callout">
+          <p>
+            We are committed to quality service, customer satisfaction, modern styling and affordable
+            grooming experiences. Step into WOW Men's Beauty Parlour and discover a new level of style,
+            freshness and confidence. Visit us today and let your personality shine with a WOW look!
+          </p>
+          <div className="hero-actions">
+            <Link className="primary" to="/services">Explore Services</Link>
+            <a className="secondary" href="tel:+919949243504">Call Now</a>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
+  )
+}
+
 function Login() {
   const [phone, setPhone] = useState('')
   const [otp, setOtp] = useState('')
@@ -197,6 +269,7 @@ function App() {
         <Route path="/services" element={<CollectionPage type="services" />} />
         <Route path="/providers" element={<CollectionPage type="providers" />} />
         <Route path="/memberships" element={<CollectionPage type="memberships" />} />
+        <Route path="/about" element={<About />} />
         <Route path="/login" element={<Login />} />
         <Route path="/account" element={<Account />} />
         <Route path="*" element={<Navigate to="/" replace />} />
