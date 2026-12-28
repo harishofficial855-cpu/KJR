@@ -5,7 +5,6 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const crypto = require('crypto');
@@ -20,6 +19,7 @@ const {
 const { authenticate, authorize, validate } = require('./middleware');
 const { createOtpRequest, storeOtp, verifyOtp } = require('./authStore');
 const membershipRoutes = require('./membershipRoutes');
+const { createSessionToken } = require('./authTokens');
 
 const app = express();
 app.use(helmet());
@@ -53,14 +53,8 @@ if (process.env.CLOUDINARY_CLOUD_NAME) {
   });
 }
 
-const signToken = (user) => jwt.sign(
-  { sub: user._id.toString(), role: user.role, name: user.name },
-  process.env.JWT_SECRET,
-  { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-);
-
 const setSession = (res, user) => {
-  const token = signToken(user);
+  const token = createSessionToken(user);
   res.cookie('token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

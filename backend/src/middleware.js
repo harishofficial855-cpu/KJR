@@ -1,11 +1,21 @@
-const jwt = require('jsonwebtoken');
 const { z } = require('zod');
+const { verifySessionToken } = require('./authTokens');
+
+function getSessionToken(req) {
+  const authorization = req.headers?.authorization;
+  if (authorization !== undefined) {
+    const match = authorization.match(/^Bearer\s+(\S+)$/i);
+    return match ? match[1] : null;
+  }
+  return req.cookies?.token || null;
+}
 
 const authenticate = (req, res, next) => {
-  const token = req.cookies?.token || req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  const token = getSessionToken(req);
   if (!token) return res.status(401).json({ message: 'Authentication required' });
+  if (!process.env.JWT_SECRET) return res.status(503).json({ message: 'Authentication is not configured' });
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = verifySessionToken(token);
     next();
   } catch {
     res.status(401).json({ message: 'Invalid or expired session' });
@@ -31,4 +41,4 @@ const validate = (schema) => (req, res, next) => {
   next();
 };
 
-module.exports = { authenticate, authorize, validate };
+module.exports = { authenticate, authorize, validate, getSessionToken };
