@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { load } from '@cashfreepayments/cashfree-js'
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { io } from 'socket.io-client'
 import { FiMenu, FiUser, FiX } from 'react-icons/fi'
 import wowLogo from './assets/wow-mens-parlour-logo.jpeg'
@@ -247,8 +248,16 @@ function Login() {
   const [otp, setOtp] = useState('')
   const [stage, setStage] = useState('phone')
   const [message, setMessage] = useState('')
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   const navigate = useNavigate()
   const location = useLocation()
+  const completeLogin = (data) => {
+    if (!data.token || !data.user) throw new Error('Authentication response did not include a session.')
+    window.sessionStorage.setItem('accessToken', data.token)
+    const returnTo = location.state?.from?.pathname
+    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(data.user.role)
+    navigate(returnTo || (isAdmin ? '/admin' : '/account'), { replace: true })
+  }
   const sendOtp = async (event) => {
     event.preventDefault()
     setMessage('')
@@ -263,12 +272,21 @@ function Login() {
     setMessage('')
     try {
       const { data } = await api.post('/auth/verify-otp', { phone, otp })
-      if (!data.token) throw new Error('Authentication response did not include a session token.')
-      window.sessionStorage.setItem('accessToken', data.token)
-      const returnTo = location.state?.from?.pathname
-      const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(data.user?.role)
-      navigate(returnTo || (isAdmin ? '/admin' : '/account'), { replace: true })
+      completeLogin(data)
     } catch (err) { setMessage(err.response?.data?.message || 'Unable to verify OTP') }
+  }
+  const signInWithGoogle = async (response) => {
+    setMessage('')
+    if (!response?.credential) {
+      setMessage('Google did not return a sign-in credential. Please try again.')
+      return
+    }
+    try {
+      const { data } = await api.post('/auth/google', { credential: response.credential })
+      completeLogin(data)
+    } catch (err) {
+      setMessage(err.response?.data?.message || err.message || 'Unable to sign in with Google')
+    }
   }
   return (
     <main className="auth-page">
@@ -279,7 +297,23 @@ function Login() {
           : <label>One-time password<input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" required placeholder="6-digit OTP" /></label>}
         {message && <p className="form-message">{message}</p>}
         <button className="primary" type="submit">{stage === 'phone' ? 'Send OTP' : 'Verify & Continue'}</button>
-        <button type="button" className="google-btn" onClick={async () => setMessage((await api.post('/auth/google').catch((e) => e.response)).data?.message || 'Google OAuth is not configured')}>Continue with Google</button>
+        {googleClientId
+          ? <div className="google-login">
+              <GoogleOAuthProvider clientId={googleClientId}>
+                <GoogleLogin
+                  onSuccess={signInWithGoogle}
+                  onError={() => setMessage('Google sign-in was cancelled or could not be completed.')}
+                  text="continue_with"
+                  shape="pill"
+                  theme="outline"
+                  width="318"
+                />
+              </GoogleOAuthProvider>
+            </div>
+          : <>
+              <button type="button" className="google-btn" disabled>Continue with Google</button>
+              <p className="form-message">Google sign-in is not configured for this site.</p>
+            </>}
       </form>
     </main>
   )

@@ -79,3 +79,9 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Admin dashboard is available at `/admin`; a signed-in `ADMIN` or `SUPER_ADMIN` account is required. Admin OTP login uses the existing phone-auth flow, and the account role must already be assigned in MongoDB by an authorized operator. The dashboard reads live counts from `/api/admin/dashboard`.
 
 No demo, fake, or seeded business records are included.
+
+## Google sign-in
+
+- Create a Google OAuth 2.0 **Web application** client. Add `https://wow-beauty-parlours.vercel.app` and each Vercel preview origin that needs Google sign-in to its authorized JavaScript origins. This ID-token flow does not require an OAuth redirect URI or client secret.
+- Set the same public client ID as `GOOGLE_CLIENT_ID` in Render and `VITE_GOOGLE_CLIENT_ID` in Vercel for both Production and Preview, then redeploy/rebuild both services. The frontend variable is public; do not put any client secret in Vercel or frontend code.
+- Google sign-in verifies the ID token and verified email on the backend, links only an existing MongoDB user, and preserves that user's database role. It does not create accounts; new customers must register with mobile OTP. An existing account must have the matching email stored in MongoDB.

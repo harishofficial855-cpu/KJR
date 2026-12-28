@@ -21,6 +21,7 @@ const { createOtpRequest, storeOtp, verifyOtp } = require('./authStore');
 const membershipRoutes = require('./membershipRoutes');
 const { createSessionToken } = require('./authTokens');
 const { createFrontendOriginPolicy } = require('./frontendOrigins');
+const { verifyGoogleIdToken } = require('./googleAuth');
 
 const app = express();
 app.use(helmet());
@@ -109,7 +110,57 @@ app.post('/api/auth/verify-otp', validate(z.object({
   } catch (error) { next(error); }
 });
 
-app.post('/api/auth/google', (_req, res) => res.status(503).json({ message: 'Google OAuth is not configured', configured: false }));
+app.post('/api/auth/google', rateLimit({ windowMs: 60 * 1000, limit: 10 }), validate(z.object({
+  credential: z.string().trim().min(1).max(8192)
+})), async (req, res, next) => {
+  if (!process.env.GOOGLE_CLIENT_ID?.trim()) {
+    return res.status(503).json({ message: 'Google sign-in is not configured', configured: false });
+  }
+
+  try {
+    let identity;
+    try {
+      identity = await verifyGoogleIdToken(req.body.credential);
+    } catch (error) {
+      if (error.code === 'INVALID_GOOGLE_CREDENTIAL') {
+        return res.status(401).json({ message: 'Google sign-in could not verify this account' });
+      }
+      return next(error);
+    }
+
+    let user = await User.findOne({ googleId: identity.googleId });
+    if (!user) {
+      user = await User.findOne({ email: identity.email });
+      if (!user) {
+        return res.status(404).json({
+          message: 'No existing account matches this Google email. Sign in with mobile OTP or contact the administrator to link your email.'
+        });
+      }
+      if (user.googleId && user.googleId !== identity.googleId) {
+        return res.status(409).json({ message: 'This account is linked to a different Google account' });
+      }
+      if (user.status === 'SUSPENDED') {
+        return res.status(403).json({ message: 'This account is suspended' });
+      }
+      if (!user.googleId) {
+        user.googleId = identity.googleId;
+        try {
+          await user.save();
+        } catch (error) {
+          if (error.code === 11000) {
+            return res.status(409).json({ message: 'This Google account is already linked to another account' });
+          }
+          throw error;
+        }
+      }
+    }
+
+    if (user.status === 'SUSPENDED') return res.status(403).json({ message: 'This account is suspended' });
+
+    const token = setSession(res, user);
+    res.json({ token, user: { id: user._id, name: user.name, phone: user.phone, email: user.email, role: user.role } });
+  } catch (error) { next(error); }
+});
 app.post('/api/auth/logout', (_req, res) => {
   res.clearCookie('token');
   res.json({ message: 'Logged out' });
