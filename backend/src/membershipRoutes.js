@@ -7,6 +7,7 @@ const {
 } = require('./models');
 const { authenticate, authorize, validate } = require('./middleware');
 const cashfree = require('./cashfreeService');
+const { sendEmail } = require('./emailService');
 
 const router = express.Router();
 
@@ -36,6 +37,12 @@ async function expireMemberships(req) {
       message: `Your ${membership.planName || membership.plan?.name || 'membership'} membership has expired. Renew it to continue enjoying member benefits.`,
       deliveryStatus: 'QUEUED'
     });
+
+    await sendEmail({
+      to: membership.customer?.email,
+      subject: 'Membership expired',
+      text: `Your ${membership.planName || membership.plan?.name || 'membership'} membership has expired. Renew it to continue enjoying member benefits.`
+    }).catch(() => null);
     emit(req, 'membership:expired', { customerId: membership.customer._id, membershipId: membership._id });
   }
   return expired.length;
@@ -121,6 +128,12 @@ async function createSuccessMembership(req, transaction, webhookPayload) {
     deliveryStatus: 'QUEUED'
   });
 
+  await sendEmail({
+    to: customer?.email,
+    subject: `${customerTitle} - ${plan.name}`,
+    text: `Payment successful. Your ${plan.name} membership is active until ${expiryDate.toLocaleDateString('en-IN')}.`
+  }).catch(() => null);
+
   const adminNotification = await AdminNotification.create({
     type: 'MEMBERSHIP_PAYMENT_SUCCESS',
     title: isRenewal ? 'MEMBERSHIP RENEWED!' : 'NEW MEMBERSHIP PURCHASED!',
@@ -138,6 +151,12 @@ async function createSuccessMembership(req, transaction, webhookPayload) {
       cashfreePaymentId: transaction.cashfreePaymentId
     }
   });
+
+  await sendEmail({
+    to: process.env.ADMIN_NOTIFICATION_EMAIL,
+    subject: isRenewal ? 'Membership renewed' : 'New membership purchased',
+    text: adminNotification.message
+  }).catch(() => null);
 
   emit(req, 'admin:notification', adminNotification);
   emit(req, 'membership:updated', { customerId: transaction.customer, membershipId: membership._id });

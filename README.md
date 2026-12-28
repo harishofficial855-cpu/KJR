@@ -40,6 +40,10 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID |
 | `PAYMENT_PROVIDER_*` | Real payment gateway credentials |
 | `EMAIL_PROVIDER_API_KEY` | Transactional email credential |
+| `RESEND_API_KEY` | Resend API key; never expose in source or Git |
+| `RESEND_FROM_EMAIL` | Verified Resend sender address |
+| `RESEND_FROM_NAME` | Sender name, for example `KJR` |
+| `ADMIN_NOTIFICATION_EMAIL` | Email address that receives membership admin alerts |
 | `CASHFREE_APP_ID` | Cashfree merchant App ID |
 | `CASHFREE_SECRET_KEY` | Cashfree merchant secret key; never expose in frontend |
 | `CASHFREE_ENVIRONMENT` | `SANDBOX` or `PRODUCTION` |
