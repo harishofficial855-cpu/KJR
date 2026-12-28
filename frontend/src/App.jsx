@@ -1,0 +1,197 @@
+import { useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import axios from 'axios'
+import { FiCalendar, FiMenu, FiSearch, FiUser, FiX } from 'react-icons/fi'
+import './App.css'
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  withCredentials: true
+})
+
+function Header() {
+  const [open, setOpen] = useState(false)
+  return (
+    <header className="header">
+      <Link className="brand" to="/" aria-label="Beauty Parlour home"><span>K</span> KJR Beauty</Link>
+      <button className="menu-btn" onClick={() => setOpen(!open)} aria-label="Toggle navigation">{open ? <FiX /> : <FiMenu />}</button>
+      <nav className={open ? 'nav open' : 'nav'}>
+        <Link to="/" onClick={() => setOpen(false)}>Home</Link>
+        <Link to="/services" onClick={() => setOpen(false)}>Services</Link>
+        <Link to="/providers" onClick={() => setOpen(false)}>Providers</Link>
+        <Link to="/memberships" onClick={() => setOpen(false)}>Memberships</Link>
+        <Link to="/login" className="login-link" onClick={() => setOpen(false)}><FiUser /> Login</Link>
+      </nav>
+    </header>
+  )
+}
+
+function Footer() {
+  return (
+    <footer>
+      <div className="brand footer-brand"><span>K</span> KJR Beauty</div>
+      <p>Beauty and grooming management platform.</p>
+      <p>© {new Date().getFullYear()} KJR</p>
+    </footer>
+  )
+}
+
+function useCollection(path) {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    api.get(path).then(({ data: result }) => {
+      if (active) setData(Array.isArray(result) ? result : result.items || [])
+    }).catch((err) => {
+      if (active) setError(err.response?.data?.message || 'Unable to load data')
+    }).finally(() => active && setLoading(false))
+    return () => { active = false }
+  }, [path])
+  return { data, loading, error }
+}
+
+function Home() {
+  const services = useCollection('/services?limit=6')
+  const providers = useCollection('/providers?limit=4')
+  return (
+    <>
+      <main>
+        <section className="hero">
+          <div className="hero-copy">
+            <p className="eyebrow">PREMIUM BEAUTY & WELLNESS</p>
+            <h1>Discover your<br/><em>perfect look</em></h1>
+            <p>Find trusted salons and professional beauty services in your area.</p>
+            <div className="hero-actions">
+              <Link className="primary" to="/services">Explore Services</Link>
+              <Link className="secondary" to="/providers">Find a Provider</Link>
+            </div>
+          </div>
+          <div className="hero-card" role="img" aria-label="Professional beauty salon">
+            <div className="hero-ring"><div className="search-pill"><FiSearch /><span>Search by service or area</span></div></div>
+          </div>
+        </section>
+        <section className="section">
+          <div className="section-heading"><div><p className="eyebrow">SERVICES</p><h2>Popular services</h2></div><Link to="/services">View all</Link></div>
+          {services.loading && <p className="state">Loading services...</p>}
+          {services.error && <p className="state error">{services.error}</p>}
+          {!services.loading && !services.data.length && <p className="state">No active services are available yet.</p>}
+          <div className="card-grid">
+            {services.data.map((service) => (
+              <article className="service-card" key={service._id}>
+                <div className="card-art">{service.category?.[0] || 'S'}</div>
+                <p className="category">{service.category}</p><h3>{service.name}</h3>
+                <p>{service.description || 'View this service for complete details.'}</p>
+                <div className="card-bottom"><strong>₹{service.discountPrice ?? service.originalPrice}</strong><span>{service.duration} min</span></div>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="section provider-section">
+          <div className="section-heading"><div><p className="eyebrow">TRUSTED PROFESSIONALS</p><h2>Approved providers</h2></div><Link to="/providers">View all</Link></div>
+          {providers.loading && <p className="state">Loading providers...</p>}
+          {providers.error && <p className="state error">{providers.error}</p>}
+          {!providers.loading && !providers.data.length && <p className="state">No approved providers are listed yet.</p>}
+          <div className="provider-grid">
+            {providers.data.map((provider) => (
+              <article className="provider-card" key={provider._id}><div className="avatar">{provider.fullName?.[0] || 'P'}</div><h3>{provider.businessName}</h3><p>{provider.city}</p></article>
+            ))}
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
+  )
+}
+
+function CollectionPage({ type }) {
+  const path = type === 'services' ? '/services' : type === 'providers' ? '/providers' : '/memberships'
+  const { data, loading, error } = useCollection(path)
+  const titles = { services: 'All services', providers: 'Approved providers', memberships: 'Membership plans' }
+  return (
+    <main className="inner-page">
+      <div className="page-title"><p className="eyebrow">DISCOVER</p><h1>{titles[type]}</h1></div>
+      {loading && <p className="state">Loading...</p>}
+      {error && <p className="state error">{error}</p>}
+      {!loading && !data.length && <p className="state">No records are available yet.</p>}
+      <div className={type === 'memberships' ? 'membership-grid' : 'card-grid'}>
+        {data.map((item) => type === 'services' ? (
+          <article className="service-card" key={item._id}><div className="card-art">{item.category?.[0]}</div><p className="category">{item.category}</p><h3>{item.name}</h3><p>{item.description}</p><div className="card-bottom"><strong>₹{item.discountPrice ?? item.originalPrice}</strong><span>{item.duration} min</span></div></article>
+        ) : type === 'providers' ? (
+          <article className="provider-card" key={item._id}><div className="avatar">{item.fullName?.[0]}</div><h3>{item.businessName}</h3><p>{item.city}</p><a className="call-link" href={`tel:+91${item.phone}`}>Call Now</a></article>
+        ) : (
+          <article className="membership-card" key={item._id}><h3>{item.name}</h3><strong>₹{item.price}</strong><p>{item.validityDays} days validity</p><p>{item.eligibleDiscountPercent}% eligible discount</p><ul>{item.benefits?.map((benefit, i) => <li key={i}>{benefit}</li>)}</ul><Link className="primary" to="/login">Buy Membership</Link></article>
+        ))}
+      </div>
+    </main>
+  )
+}
+
+function Login() {
+  const [phone, setPhone] = useState('')
+  const [otp, setOtp] = useState('')
+  const [stage, setStage] = useState('phone')
+  const [message, setMessage] = useState('')
+  const navigate = useNavigate()
+  const sendOtp = async (event) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api.post('/auth/send-otp', { phone })
+      setStage('otp')
+      setMessage('OTP sent. Check the configured SMS provider.')
+    } catch (err) { setMessage(err.response?.data?.message || 'Unable to send OTP') }
+  }
+  const verify = async (event) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      await api.post('/auth/verify-otp', { phone, otp })
+      navigate('/account')
+    } catch (err) { setMessage(err.response?.data?.message || 'Unable to verify OTP') }
+  }
+  return (
+    <main className="auth-page">
+      <form className="auth-card" onSubmit={stage === 'phone' ? sendOtp : verify}>
+        <p className="eyebrow">WELCOME</p><h1>Login or register</h1>
+        {stage === 'phone'
+          ? <label>Mobile number<input value={phone} onChange={(e) => setPhone(e.target.value)} pattern="[6-9][0-9]{9}" required placeholder="9876543210" /></label>
+          : <label>One-time password<input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" required placeholder="6-digit OTP" /></label>}
+        {message && <p className="form-message">{message}</p>}
+        <button className="primary" type="submit">{stage === 'phone' ? 'Send OTP' : 'Verify & Continue'}</button>
+        <button type="button" className="google-btn" onClick={async () => setMessage((await api.post('/auth/google').catch((e) => e.response)).data?.message || 'Google OAuth is not configured')}>Continue with Google</button>
+      </form>
+    </main>
+  )
+}
+
+function Account() {
+  const [user, setUser] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api.get('/auth/me').then(({ data }) => setUser(data)).catch((err) => setError(err.response?.data?.message || 'Please login'))
+  }, [])
+  if (error) return <main className="inner-page"><p className="state error">{error}</p><Link className="primary" to="/login">Login</Link></main>
+  if (!user) return <main className="inner-page"><p className="state">Loading account...</p></main>
+  return <main className="inner-page"><div className="account-card"><div className="avatar">{user.name?.[0]}</div><h1>{user.name}</h1><p>{user.phone}</p><p>{user.role}</p></div></main>
+}
+
+function App() {
+  return (
+    <>
+      <Header />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/services" element={<CollectionPage type="services" />} />
+        <Route path="/providers" element={<CollectionPage type="providers" />} />
+        <Route path="/memberships" element={<CollectionPage type="memberships" />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/account" element={<Account />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  )
+}
+
+export default App
