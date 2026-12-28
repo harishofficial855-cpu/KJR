@@ -20,17 +20,13 @@ const { authenticate, authorize, validate } = require('./middleware');
 const { createOtpRequest, storeOtp, verifyOtp } = require('./authStore');
 const membershipRoutes = require('./membershipRoutes');
 const { createSessionToken } = require('./authTokens');
+const { createFrontendOriginPolicy } = require('./frontendOrigins');
 
 const app = express();
 app.use(helmet());
-const allowedFrontendOrigins = new Set([
-  process.env.FRONTEND_URL,
-  ...(process.env.FRONTEND_URLS || '').split(',').map((origin) => origin.trim()),
-  'https://wow-beauty-parlours.vercel.app',
-  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173'])
-].filter(Boolean));
+const frontendOriginPolicy = createFrontendOriginPolicy();
 app.use(cors({
-  origin: (origin, callback) => callback(null, !origin || allowedFrontendOrigins.has(origin)),
+  origin: (origin, callback) => callback(null, frontendOriginPolicy.isAllowed(origin)),
   credentials: true
 }));
 app.use(express.json({
