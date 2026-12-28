@@ -5,11 +5,21 @@ import { load } from '@cashfreepayments/cashfree-js'
 import { io } from 'socket.io-client'
 import { FiMenu, FiUser, FiX } from 'react-icons/fi'
 import wowLogo from './assets/wow-mens-parlour-logo.jpeg'
+import { normalizeApiBaseUrl } from './apiConfig.js'
 import './App.css'
 
+const apiBaseUrl = normalizeApiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.PROD)
+const apiOrigin = apiBaseUrl.replace(/\/api$/, '')
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: apiBaseUrl,
   withCredentials: true
+})
+
+api.interceptors.request.use((config) => {
+  const token = window.sessionStorage.getItem('accessToken')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
 })
 
 function Header() {
@@ -253,6 +263,8 @@ function Login() {
     setMessage('')
     try {
       const { data } = await api.post('/auth/verify-otp', { phone, otp })
+      if (!data.token) throw new Error('Authentication response did not include a session token.')
+      window.sessionStorage.setItem('accessToken', data.token)
       const returnTo = location.state?.from?.pathname
       const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(data.user?.role)
       navigate(returnTo || (isAdmin ? '/admin' : '/account'), { replace: true })
@@ -317,6 +329,7 @@ function RequireAdmin() {
       setState({ status: 'ready', user: data, error: null })
     }).catch((error) => {
       if (!active) return
+      if (error.response?.status === 401) window.sessionStorage.removeItem('accessToken')
       setState({
         status: error.response?.status === 401 ? 'unauthenticated' : 'error',
         user: null,
@@ -406,7 +419,7 @@ function AdminMemberships() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_API_URL?.replace(/\/api$/, '') || 'http://localhost:5000')
+    const socket = io(apiOrigin)
     socket.on('connect', () => socket.emit('join:admin'))
     socket.on('admin:notification', (notification) => {
       setNotifications((current) => [notification, ...current])

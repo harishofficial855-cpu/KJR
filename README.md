@@ -67,7 +67,8 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Deploy `frontend` to Vercel with the project Root Directory set to `frontend`; `frontend/vercel.json` rewrites browser routes to the SPA entry point.
 - Set `VITE_API_URL` in Vercel to the HTTPS Render API base including `/api` (for example, `https://<your-render-service>.onrender.com/api`).
 - Set `VITE_CASHFREE_ENVIRONMENT` in Vercel if using the membership checkout.
-- Deploy `backend` to Render with all secrets configured in the Render environment, and set `FRONTEND_URL` to `https://wow-beauty-parlours.vercel.app` so credentialed browser requests are allowed.
+- Deploy `backend` to Render with all secrets configured in the Render environment, and set `FRONTEND_URL` to `https://wow-beauty-parlours.vercel.app` so credentialed browser requests are allowed. Additional exact origins can be listed in `FRONTEND_URLS`, comma-separated.
+- The frontend normalizes `VITE_API_URL` with or without the `/api` suffix and sends the OTP JWT as a Bearer token from tab-scoped session storage; the HTTP-only cookie remains enabled as a fallback.
 - Configure MongoDB Atlas network access and database credentials.
 - Configure Cloudinary, an SMS provider, Google OAuth, a payment provider, and transactional email before enabling those features.
 - Configure Cashfree with the owner's merchant credentials. Set `CASHFREE_ENVIRONMENT=SANDBOX` for testing or `PRODUCTION` after activation.
