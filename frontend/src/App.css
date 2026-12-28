@@ -68,6 +68,8 @@
 .admin-stat-grid article { background:white; border:1px solid var(--line); border-radius:14px; padding:20px; }
 .admin-stat-grid article p { color:#706b63; margin:0 0 8px; }
 .admin-stat-grid article strong { color:var(--gold-dark); font-size:28px; }
+.admin-dashboard .page-title>p:last-child { color:#706b63; }
+.admin-shortcuts { display:flex; flex-wrap:wrap; gap:12px; margin-top:24px; }
 .admin-section { background:white; border:1px solid var(--line); border-radius:16px; padding:24px; margin-top:20px; }
 .notification-card { border:1px solid #d8d1c1; border-left:4px solid var(--gold-dark); border-radius:10px; padding:16px; margin-top:12px; white-space:pre-line; }
 .notification-card.read { opacity:.65; border-left-color:#bbb5a7; }

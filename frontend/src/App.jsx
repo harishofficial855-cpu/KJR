@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { load } from '@cashfreepayments/cashfree-js'
 import { io } from 'socket.io-client'
@@ -238,6 +238,7 @@ function Login() {
   const [stage, setStage] = useState('phone')
   const [message, setMessage] = useState('')
   const navigate = useNavigate()
+  const location = useLocation()
   const sendOtp = async (event) => {
     event.preventDefault()
     setMessage('')
@@ -251,8 +252,10 @@ function Login() {
     event.preventDefault()
     setMessage('')
     try {
-      await api.post('/auth/verify-otp', { phone, otp })
-      navigate('/account')
+      const { data } = await api.post('/auth/verify-otp', { phone, otp })
+      const returnTo = location.state?.from?.pathname
+      const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(data.user?.role)
+      navigate(returnTo || (isAdmin ? '/admin' : '/account'), { replace: true })
     } catch (err) { setMessage(err.response?.data?.message || 'Unable to verify OTP') }
   }
   return (
@@ -296,6 +299,102 @@ function Account() {
         ) : <p>No membership purchased.</p>}
       </div>
     </main>
+  )
+}
+
+function RequireAdmin() {
+  const location = useLocation()
+  const [state, setState] = useState({ status: 'loading', user: null, error: null })
+
+  useEffect(() => {
+    let active = true
+    api.get('/auth/me').then(({ data }) => {
+      if (!active) return
+      if (!['ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
+        setState({ status: 'forbidden', user: data, error: 'This account does not have admin access.' })
+        return
+      }
+      setState({ status: 'ready', user: data, error: null })
+    }).catch((error) => {
+      if (!active) return
+      setState({
+        status: error.response?.status === 401 ? 'unauthenticated' : 'error',
+        user: null,
+        error: error.response?.data?.message || 'Unable to verify your admin session.'
+      })
+    })
+    return () => { active = false }
+  }, [])
+
+  if (state.status === 'loading') return <main className="inner-page"><p className="state">Verifying admin access...</p></main>
+  if (state.status === 'unauthenticated') {
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
+  if (state.status === 'forbidden') {
+    return <main className="inner-page"><p className="state error">{state.error}</p><Link className="secondary" to="/">Return home</Link></main>
+  }
+  if (state.status === 'error') {
+    return <main className="inner-page"><p className="state error">{state.error}</p></main>
+  }
+  return <Outlet />
+}
+
+function AdminDashboard() {
+  const [dashboard, setDashboard] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    api.get('/admin/dashboard').then(({ data }) => {
+      if (active) setDashboard(data)
+    }).catch((err) => {
+      if (active) setError(err.response?.data?.message || 'Unable to load dashboard data from the backend.')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [])
+
+  const metrics = [
+    ['Customers', dashboard?.totalCustomers],
+    ['Service providers', dashboard?.totalProviders],
+    ['Shops', dashboard?.totalShops],
+    ['Services', dashboard?.totalServices],
+    ['Total bookings', dashboard?.totalBookings],
+    ['Pending bookings', dashboard?.pendingBookings],
+    ['Completed bookings', dashboard?.completedBookings],
+    ['Cancelled bookings', dashboard?.cancelledBookings],
+    ['Membership registrations', dashboard?.membershipRegistrations]
+  ]
+
+  return (
+    <>
+      <main className="inner-page admin-dashboard">
+        <div className="page-title">
+          <p className="eyebrow">WOW MEN'S BEAUTY PARLOUR</p>
+          <h1>Admin Dashboard</h1>
+          <p>Live totals from the connected business database.</p>
+        </div>
+        {loading && <p className="state">Loading dashboard data...</p>}
+        {error && <p className="state error">{error}</p>}
+        {dashboard && (
+          <>
+            <div className="admin-stat-grid">
+              {metrics.map(([label, value]) => (
+                <article key={label}><p>{label}</p><strong>{value ?? 0}</strong></article>
+              ))}
+              <article><p>Completed booking revenue</p><strong>₹{Number(dashboard.totalRevenue || 0).toLocaleString('en-IN')}</strong></article>
+            </div>
+            <div className="admin-shortcuts">
+              <Link className="primary" to="/admin/memberships">Memberships, payments & notifications</Link>
+              <Link className="secondary" to="/admin">Refresh dashboard</Link>
+            </div>
+          </>
+        )}
+      </main>
+      <Footer />
+    </>
   )
 }
 
@@ -382,7 +481,10 @@ function App() {
         <Route path="/about" element={<About />} />
         <Route path="/login" element={<Login />} />
         <Route path="/account" element={<Account />} />
-        <Route path="/admin/memberships" element={<AdminMemberships />} />
+        <Route path="/admin" element={<RequireAdmin />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="memberships" element={<AdminMemberships />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

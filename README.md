@@ -64,8 +64,10 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 
 ## Production
 
-- Deploy `frontend` to Vercel and set `VITE_API_URL` to the HTTPS Render API base.
-- Deploy `backend` to Render with all secrets configured in the Render environment.
+- Deploy `frontend` to Vercel with the project Root Directory set to `frontend`; `frontend/vercel.json` rewrites browser routes to the SPA entry point.
+- Set `VITE_API_URL` in Vercel to the HTTPS Render API base including `/api` (for example, `https://<your-render-service>.onrender.com/api`).
+- Set `VITE_CASHFREE_ENVIRONMENT` in Vercel if using the membership checkout.
+- Deploy `backend` to Render with all secrets configured in the Render environment, and set `FRONTEND_URL` to `https://wow-beauty-parlours.vercel.app` so credentialed browser requests are allowed.
 - Configure MongoDB Atlas network access and database credentials.
 - Configure Cloudinary, an SMS provider, Google OAuth, a payment provider, and transactional email before enabling those features.
 - Configure Cashfree with the owner's merchant credentials. Set `CASHFREE_ENVIRONMENT=SANDBOX` for testing or `PRODUCTION` after activation.
@@ -73,5 +75,6 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Set `FRONTEND_PAYMENT_RETURN_URL` to the public `/memberships` page URL.
 - Restart the backend after changing Cashfree credentials.
 - Membership payments remain in the owner's registered Cashfree account. Easy Split/provider settlement is not enabled by this implementation.
+- Admin dashboard is available at `/admin`; a signed-in `ADMIN` or `SUPER_ADMIN` account is required. Admin OTP login uses the existing phone-auth flow, and the account role must already be assigned in MongoDB by an authorized operator. The dashboard reads live counts from `/api/admin/dashboard`.
 
 No demo, fake, or seeded business records are included.
