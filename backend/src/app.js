@@ -69,6 +69,7 @@ const setSession = (res, user) => {
 const pagination = (req) => ({
   page: Math.max(parseInt(req.query.page || '1', 10), 1),
   limit: Math.min(Math.max(parseInt(req.query.limit || '20', 10), 1), 100)
+});
 const createPhoneSession = async (res, phone, name) => {
   let user = await User.findOne({ phone });
   if (!user) {
@@ -84,7 +85,6 @@ const createPhoneSession = async (res, phone, name) => {
   return { token, user: { id: user._id, name: user.name, phone: user.phone, role: user.role } };
 };
 
-});
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/memberships', membershipRoutes);
