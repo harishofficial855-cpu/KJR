@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { load } from '@cashfreepayments/cashfree-js'
-import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { io } from 'socket.io-client'
 import { FiMenu, FiUser, FiX } from 'react-icons/fi'
 import wowLogo from './assets/wow-mens-parlour-logo.jpeg'
@@ -248,7 +247,6 @@ function Login() {
   const [otp, setOtp] = useState('')
   const [stage, setStage] = useState('phone')
   const [message, setMessage] = useState('')
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   const navigate = useNavigate()
   const location = useLocation()
   const completeLogin = (data) => {
@@ -275,45 +273,20 @@ function Login() {
       completeLogin(data)
     } catch (err) { setMessage(err.response?.data?.message || 'Unable to verify OTP') }
   }
-  const signInWithGoogle = async (response) => {
-    setMessage('')
-    if (!response?.credential) {
-      setMessage('Google did not return a sign-in credential. Please try again.')
-      return
-    }
-    try {
-      const { data } = await api.post('/auth/google', { credential: response.credential })
-      completeLogin(data)
-    } catch (err) {
-      setMessage(err.response?.data?.message || err.message || 'Unable to sign in with Google')
-    }
-  }
   return (
     <main className="auth-page">
       <form className="auth-card" onSubmit={stage === 'phone' ? sendOtp : verify}>
         <p className="eyebrow">WELCOME</p><h1>Login or register</h1>
         {stage === 'phone'
-          ? <label>Mobile number<input value={phone} onChange={(e) => setPhone(e.target.value)} pattern="[6-9][0-9]{9}" required placeholder="9876543210" /></label>
+          ? <label>Mobile number
+              <span className="phone-input">
+                <span className="phone-country-code" aria-hidden="true">+91</span>
+                <input type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} pattern="[6-9][0-9]{9}" required placeholder="9876543210" />
+              </span>
+            </label>
           : <label>One-time password<input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" required placeholder="6-digit OTP" /></label>}
         {message && <p className="form-message">{message}</p>}
         <button className="primary" type="submit">{stage === 'phone' ? 'Send OTP' : 'Verify & Continue'}</button>
-        {googleClientId
-          ? <div className="google-login">
-              <GoogleOAuthProvider clientId={googleClientId}>
-                <GoogleLogin
-                  onSuccess={signInWithGoogle}
-                  onError={() => setMessage('Google sign-in was cancelled or could not be completed.')}
-                  text="continue_with"
-                  shape="pill"
-                  theme="outline"
-                  width="318"
-                />
-              </GoogleOAuthProvider>
-            </div>
-          : <>
-              <button type="button" className="google-btn" disabled>Continue with Google</button>
-              <p className="form-message">Google sign-in is not configured for this site.</p>
-            </>}
       </form>
     </main>
   )

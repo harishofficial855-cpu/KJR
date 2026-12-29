@@ -37,7 +37,6 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 | `MSG91_AUTH_KEY` | MSG91 authkey; keep it only in Render |
 | `MSG91_OTP_TEMPLATE_ID` | Approved MSG91 OTP template ID containing `##OTP##` |
 | `CLOUDINARY_*` | Media upload credentials |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
 | `PAYMENT_PROVIDER_*` | Real payment gateway credentials |
 | `EMAIL_PROVIDER_API_KEY` | Transactional email credential |
 | `RESEND_API_KEY` | Resend API key; never expose in source or Git |
@@ -70,7 +69,7 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Deploy `backend` to Render with all secrets configured in the Render environment, and set `FRONTEND_URL` to `https://wow-beauty-parlours.vercel.app` so credentialed browser requests are allowed. Additional exact origins can be listed in `FRONTEND_URLS`, comma-separated.
 - The frontend normalizes `VITE_API_URL` with or without the `/api` suffix and sends the OTP JWT as a Bearer token from tab-scoped session storage; the HTTP-only cookie remains enabled as a fallback.
 - Configure MongoDB Atlas network access and database credentials.
-- Configure Cloudinary, MSG91, Google OAuth, a payment provider, and transactional email before enabling those features.
+- Configure Cloudinary, MSG91, a payment provider, and transactional email before enabling those features.
 - For SMS OTP, set `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID` in Render. The MSG91 OTP template must be approved for your DLT sender and contain `##OTP##`; the backend sends a six-digit code with a five-minute expiry and verifies it server-side. See MSG91's [SendOTP API documentation](https://docs.msg91.com/otp/sendotp).
 - Configure Cashfree with the owner's merchant credentials. Set `CASHFREE_ENVIRONMENT=SANDBOX` for testing or `PRODUCTION` after activation.
 - Register `https://<backend-host>/api/memberships/cashfree/webhook` in the Cashfree merchant dashboard.
@@ -80,9 +79,3 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Admin dashboard is available at `/admin`; a signed-in `ADMIN` or `SUPER_ADMIN` account is required. Admin OTP login uses the existing phone-auth flow, and the account role must already be assigned in MongoDB by an authorized operator. The dashboard reads live counts from `/api/admin/dashboard`.
 
 No demo, fake, or seeded business records are included.
-
-## Google sign-in
-
-- Create a Google OAuth 2.0 **Web application** client. Add `https://wow-beauty-parlours.vercel.app` and each Vercel preview origin that needs Google sign-in to its authorized JavaScript origins. This ID-token flow does not require an OAuth redirect URI or client secret.
-- Set the same public client ID as `GOOGLE_CLIENT_ID` in Render and `VITE_GOOGLE_CLIENT_ID` in Vercel for both Production and Preview, then redeploy/rebuild both services. The frontend variable is public; do not put any client secret in Vercel or frontend code.
-- Google sign-in verifies the ID token and verified email on the backend, links only an existing MongoDB user, and preserves that user's database role. It does not create accounts; new customers must register with mobile OTP. An existing account must have the matching email stored in MongoDB.
