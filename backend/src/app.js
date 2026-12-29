@@ -22,7 +22,11 @@ const membershipRoutes = require('./membershipRoutes');
 const { createSessionToken } = require('./authTokens');
 const { createFrontendOriginPolicy } = require('./frontendOrigins');
 const { verifyGoogleIdToken } = require('./googleAuth');
-const { isMsg91Configured, sendMsg91Otp } = require('./msg91Otp');
+const {
+  isMsg91Configured,
+  sendMsg91Otp,
+  verifyMsg91WidgetAccessToken
+} = require('./msg91Otp');
 
 const app = express();
 app.use(helmet());
@@ -65,6 +69,15 @@ const setSession = (res, user) => {
 const pagination = (req) => ({
   page: Math.max(parseInt(req.query.page || '1', 10), 1),
   limit: Math.min(Math.max(parseInt(req.query.limit || '20', 10), 1), 100)
+const createPhoneSession = async (res, phone, name) => {
+  let user = await User.findOne({ phone });
+  if (!user) {
+    user = await User.create({ name: name || `Customer ${phone.slice(-4)}`, phone });
+  }
+  const token = setSession(res, user);
+  return { token, user: { id: user._id, name: user.name, phone: user.phone, role: user.role } };
+};
+
 });
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
@@ -102,12 +115,37 @@ app.post('/api/auth/verify-otp', validate(z.object({
 })), async (req, res, next) => {
   try {
     if (!verifyOtp(req.body.phone, req.body.otp)) return res.status(401).json({ message: 'Invalid or expired OTP' });
-    let user = await User.findOne({ phone: req.body.phone });
-    if (!user) {
-      user = await User.create({ name: req.body.name || `Customer ${req.body.phone.slice(-4)}`, phone: req.body.phone });
+    res.json(await createPhoneSession(res, req.body.phone, req.body.name));
+  } catch (error) { next(error); }
+});
+
+app.post('/api/auth/verify-widget-token', rateLimit({ windowMs: 60 * 1000, limit: 10 }), validate(z.object({
+  accessToken: z.string().trim().min(1).max(8192)
+})), async (req, res, next) => {
+  try {
+    let verifiedIdentifier;
+    try {
+      verifiedIdentifier = await verifyMsg91WidgetAccessToken(req.body.accessToken);
+    } catch (error) {
+      if (error.code === 'MSG91_NOT_CONFIGURED') {
+        return res.status(503).json({ message: 'MSG91 widget verification is not configured' });
+      }
+      if (error.code === 'MSG91_TOKEN_REJECTED') {
+        return res.status(401).json({ message: 'Invalid or already used OTP verification token' });
+      }
+      if (['MSG91_UNAVAILABLE', 'MSG91_INVALID_RESPONSE'].includes(error.code)) {
+        return res.status(502).json({ message: 'MSG91 could not verify the OTP session' });
+      }
+      throw error;
     }
-    const token = setSession(res, user);
-    res.json({ token, user: { id: user._id, name: user.name, phone: user.phone, role: user.role } });
+
+    const digits = verifiedIdentifier.replace(/\D/g, '');
+    const phone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      return res.status(401).json({ message: 'MSG91 verified an unsupported phone number' });
+    }
+
+    res.json(await createPhoneSession(res, phone));
   } catch (error) { next(error); }
 });
 

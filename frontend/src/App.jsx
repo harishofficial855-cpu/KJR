@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { load } from '@cashfreepayments/cashfree-js'
@@ -6,6 +6,7 @@ import { io } from 'socket.io-client'
 import { FiMenu, FiUser, FiX } from 'react-icons/fi'
 import wowLogo from './assets/wow-mens-parlour-logo.jpeg'
 import { normalizeApiBaseUrl } from './apiConfig.js'
+import { initializeMsg91Widget } from './msg91Widget.js'
 import './App.css'
 
 const apiBaseUrl = normalizeApiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.PROD)
@@ -244,7 +245,6 @@ function About() {
 
 function Login() {
   const [phone, setPhone] = useState('')
-  const [otp, setOtp] = useState('')
   const [stage, setStage] = useState('phone')
   const [message, setMessage] = useState('')
   const navigate = useNavigate()
@@ -256,37 +256,57 @@ function Login() {
     const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(data.user.role)
     navigate(returnTo || (isAdmin ? '/admin' : '/account'), { replace: true })
   }
-  const sendOtp = async (event) => {
-    event.preventDefault()
-    setMessage('')
+  const completeWidgetLogin = async (result) => {
+    const accessToken = result?.message
+    if (typeof accessToken !== 'string' || !accessToken.trim()) {
+      setStage('phone')
+      setMessage('MSG91 did not return a verified OTP token.')
+      return
+    }
     try {
-      await api.post('/auth/send-otp', { phone })
-      setStage('otp')
-      setMessage('OTP sent. Check the configured SMS provider.')
-    } catch (err) { setMessage(err.response?.data?.message || 'Unable to send OTP') }
-  }
-  const verify = async (event) => {
-    event.preventDefault()
-    setMessage('')
-    try {
-      const { data } = await api.post('/auth/verify-otp', { phone, otp })
+      const { data } = await api.post('/auth/verify-widget-token', { accessToken })
       completeLogin(data)
-    } catch (err) { setMessage(err.response?.data?.message || 'Unable to verify OTP') }
+    } catch (err) {
+      setStage('phone')
+      setMessage(err.response?.data?.message || 'Unable to complete secure login.')
+    }
+  }
+
+  const startWidget = async (event) => {
+    event.preventDefault()
+    setMessage('')
+    try {
+      widgetInstance.current = await initializeMsg91Widget({
+        widgetId,
+        tokenAuth,
+        identifier: `+91${phone}`,
+        exposeMethods: false,
+        success: (result) => { void completeWidgetLogin(result) },
+        failure: (error) => {
+          setMessage(typeof error === 'string' ? error : error?.message || 'MSG91 could not start OTP verification.')
+          setStage('widget')
+        }
+      })
+      setStage('widget')
+    } catch (err) {
+      setStage('phone')
+      setMessage(err.message || 'Unable to load the MSG91 OTP widget.')
+    }
   }
   return (
     <main className="auth-page">
-      <form className="auth-card" onSubmit={stage === 'phone' ? sendOtp : verify}>
+      <form className="auth-card" onSubmit={startWidget}>
         <p className="eyebrow">WELCOME</p><h1>Login or register</h1>
-        {stage === 'phone'
-          ? <label>Mobile number
-              <span className="phone-input">
-                <span className="phone-country-code" aria-hidden="true">+91</span>
-                <input type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} pattern="[6-9][0-9]{9}" required placeholder="9876543210" />
-              </span>
-            </label>
-          : <label>One-time password<input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} pattern="[0-9]{6}" required placeholder="6-digit OTP" /></label>}
+        <label>Mobile number
+          <span className="phone-input">
+            <span className="phone-country-code" aria-hidden="true">+91</span>
+            <input type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} pattern="[6-9][0-9]{9}" required placeholder="9876543210" />
+          </span>
+        </label>
         {message && <p className="form-message">{message}</p>}
-        <button className="primary" type="submit">{stage === 'phone' ? 'Send OTP' : 'Verify & Continue'}</button>
+        <button className="primary" type="submit" disabled={stage === 'loading'}>
+          {stage === 'loading' ? 'Loading OTP...' : stage === 'widget' ? 'Restart OTP verification' : 'Continue with OTP'}
+        </button>
       </form>
     </main>
   )
@@ -331,6 +351,11 @@ function RequireAdmin() {
       if (!active) return
       if (!['ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
         setState({ status: 'forbidden', user: data, error: 'This account does not have admin access.' })
+  const widgetInstance = useRef(null)
+  const widgetId = import.meta.env.VITE_MSG91_WIDGET_ID?.trim()
+  const tokenAuth = import.meta.env.VITE_MSG91_WIDGET_TOKEN_AUTH?.trim()
+  useEffect(() => () => widgetInstance.current?.destroy?.(), [])
+
         return
       }
       setState({ status: 'ready', user: data, error: null })
@@ -350,6 +375,18 @@ function RequireAdmin() {
   if (state.status === 'unauthenticated') {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      setMessage('Enter a valid 10-digit Indian mobile number.')
+      return
+    }
+    if (!widgetId || !tokenAuth) {
+      setMessage('MSG91 OTP widget is not configured. Please contact support.')
+      return
+    }
+
+    widgetInstance.current?.destroy?.()
+    widgetInstance.current = null
+    setStage('loading')
   if (state.status === 'forbidden') {
     return <main className="inner-page"><p className="state error">{state.error}</p><Link className="secondary" to="/">Return home</Link></main>
   }

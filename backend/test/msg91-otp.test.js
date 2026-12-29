@@ -1,6 +1,10 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { isMsg91Configured, sendMsg91Otp } = require('../src/msg91Otp');
+const {
+  isMsg91Configured,
+  sendMsg91Otp,
+  verifyMsg91WidgetAccessToken
+} = require('../src/msg91Otp');
 
 const env = {
   MSG91_AUTH_KEY: 'test-auth-key',
@@ -63,5 +67,44 @@ test('does not send invalid phone numbers or OTP shapes', async () => {
   await assert.rejects(
     sendMsg91Otp('9876543210', '12345', { env, fetchImpl: async () => assert.fail('must not call MSG91') }),
     TypeError
+  );
+});
+
+test('verifies a widget access token with the MSG91 authkey in the request body', async () => {
+  let request;
+  const identifier = await verifyMsg91WidgetAccessToken('verified-widget-token', {
+    env: { MSG91_AUTH_KEY: env.MSG91_AUTH_KEY },
+    fetchImpl: async (url, options) => {
+      request = { url: new URL(url), options };
+      return { ok: true, json: async () => ({ type: 'success', message: '919876543210' }) };
+    }
+  });
+
+  assert.equal(identifier, '919876543210');
+  assert.equal(request.url.href, 'https://control.msg91.com/api/v5/widget/verifyAccessToken');
+  assert.equal(request.options.method, 'POST');
+  assert.deepEqual(JSON.parse(request.options.body), {
+    authkey: env.MSG91_AUTH_KEY,
+    'access-token': 'verified-widget-token'
+  });
+});
+
+test('rejects invalid and replayed widget access tokens', async () => {
+  await assert.rejects(
+    verifyMsg91WidgetAccessToken('invalid-widget-token', {
+      env: { MSG91_AUTH_KEY: env.MSG91_AUTH_KEY },
+      fetchImpl: async () => ({ ok: true, json: async () => ({ type: 'error', code: 701 }) })
+    }),
+    { code: 'MSG91_TOKEN_REJECTED' }
+  );
+});
+
+test('requires server-side MSG91 authkey to verify widget tokens', async () => {
+  await assert.rejects(
+    verifyMsg91WidgetAccessToken('verified-widget-token', {
+      env: {},
+      fetchImpl: async () => assert.fail('must not call MSG91 without server credentials')
+    }),
+    { code: 'MSG91_NOT_CONFIGURED' }
   );
 });

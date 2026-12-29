@@ -1,4 +1,5 @@
 const MSG91_OTP_ENDPOINT = 'https://control.msg91.com/api/v5/otp';
+const MSG91_WIDGET_VERIFY_ENDPOINT = 'https://control.msg91.com/api/v5/widget/verifyAccessToken';
 
 function createMsg91Error(code, message) {
   const error = new Error(message);
@@ -54,4 +55,50 @@ async function sendMsg91Otp(phone, otp, { env = process.env, fetchImpl = fetch }
   }
 }
 
-module.exports = { isMsg91Configured, sendMsg91Otp };
+async function verifyMsg91WidgetAccessToken(accessToken, { env = process.env, fetchImpl = fetch } = {}) {
+  const authKey = env.MSG91_AUTH_KEY?.trim();
+  if (!authKey) {
+    throw createMsg91Error('MSG91_NOT_CONFIGURED', 'MSG91 widget verification is not configured');
+  }
+  if (typeof accessToken !== 'string' || !accessToken.trim() || accessToken.length > 8192) {
+    throw new TypeError('Invalid MSG91 widget access token');
+  }
+
+  let response;
+  try {
+    response = await fetchImpl(MSG91_WIDGET_VERIFY_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        authkey: authKey,
+        'access-token': accessToken.trim()
+      })
+    });
+  } catch {
+    throw createMsg91Error('MSG91_UNAVAILABLE', 'MSG91 could not verify the widget token');
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw createMsg91Error('MSG91_INVALID_RESPONSE', 'MSG91 returned an invalid verification response');
+  }
+
+  if (!response.ok) {
+    throw createMsg91Error('MSG91_UNAVAILABLE', 'MSG91 could not verify the widget token');
+  }
+  if (result?.type !== 'success' || typeof result.message !== 'string') {
+    if ([201, 401].includes(Number(result?.code))) {
+      throw createMsg91Error('MSG91_NOT_CONFIGURED', 'MSG91 widget verification credentials were rejected');
+    }
+    throw createMsg91Error('MSG91_TOKEN_REJECTED', 'MSG91 rejected the widget access token');
+  }
+
+  return result.message;
+}
+
+module.exports = { isMsg91Configured, sendMsg91Otp, verifyMsg91WidgetAccessToken };
