@@ -1,7 +1,4 @@
-const MSG91_WIDGET_SCRIPTS = [
-  'https://verify.msg91.com/otp-provider.js',
-  'https://verify.phone91.com/otp-provider.js'
-]
+const MSG91_WIDGET_SCRIPT = 'https://verify.msg91.com/otp-provider.js'
 
 let scriptLoadPromise
 
@@ -33,18 +30,7 @@ export async function initializeMsg91Widget(configuration) {
 
   if (typeof window.initSendOTP !== 'function') {
     if (!scriptLoadPromise) {
-      scriptLoadPromise = (async () => {
-        let lastError
-        for (const url of MSG91_WIDGET_SCRIPTS) {
-          try {
-            await loadScript(url)
-            return
-          } catch (error) {
-            lastError = error
-          }
-        }
-        throw lastError || new Error('Unable to load MSG91 OTP widget.')
-      })().catch((error) => {
+      scriptLoadPromise = loadScript(MSG91_WIDGET_SCRIPT).catch((error) => {
         scriptLoadPromise = undefined
         throw error
       })

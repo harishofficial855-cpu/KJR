@@ -66,7 +66,7 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Deploy `frontend` to Vercel with the project Root Directory set to `frontend`; `frontend/vercel.json` rewrites browser routes to the SPA entry point.
 - Set `VITE_API_URL` in Vercel to the HTTPS Render API base including `/api` (for example, `https://<your-render-service>.onrender.com/api`).
 - Set `VITE_CASHFREE_ENVIRONMENT` in Vercel if using the membership checkout.
-- Set `VITE_MSG91_WIDGET_ID` and `VITE_MSG91_WIDGET_TOKEN_AUTH` in Vercel from the MSG91 OTP Widget settings. The widget token is sent to the browser by MSG91's SDK and is visible in the built frontend; use a widget-scoped token, never the MSG91 account authkey. Configure the backend `MSG91_AUTH_KEY` only in Render so it can verify MSG91 access tokens server-side.
+- The One136 dashboard uses the MSG91 OTP Widget Web SDK. Set `VITE_MSG91_WIDGET_ID` and `VITE_MSG91_WIDGET_TOKEN_AUTH` in Vercel from the One136/MSG91 widget settings. The widget-only token is delivered to the browser by design and is visible in the built frontend; never use the MSG91 account authkey as `tokenAuth`. Keep `MSG91_AUTH_KEY` server-side in Render for access-token verification.
 - Deploy `backend` to Render with all secrets configured in the Render environment, and set `FRONTEND_URL` to `https://wow-beauty-parlours.vercel.app` so credentialed browser requests are allowed. Additional exact origins can be listed in `FRONTEND_URLS`, comma-separated.
 - The frontend normalizes `VITE_API_URL` with or without the `/api` suffix and sends the OTP JWT as a Bearer token from tab-scoped session storage; the HTTP-only cookie remains enabled as a fallback.
 - Configure MongoDB Atlas network access and database credentials.

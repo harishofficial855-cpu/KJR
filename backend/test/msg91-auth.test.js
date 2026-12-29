@@ -119,6 +119,68 @@ test('verifies the MSG91 widget token before creating an admin session', async (
   }
 });
 
+test('verifies the widget token before creating a customer session', async () => {
+  const originalFindOne = User.findOne;
+  const originalCreate = User.create;
+  const customer = {
+    _id: '000000000000000000000005',
+    name: 'Customer 3210',
+    phone: '9876543210',
+    role: 'CUSTOMER',
+    status: 'ACTIVE'
+  };
+  verifiedIdentifier = '919876543210';
+  User.findOne = async (filter) => {
+    assert.deepEqual(filter, { phone: customer.phone });
+    return null;
+  };
+  User.create = async (newUser) => {
+    assert.deepEqual(newUser, { name: 'Customer 3210', phone: customer.phone });
+    return customer;
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/api/auth/verify-widget-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'verified-customer-access-token' })
+    });
+    const login = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(login.user.role, 'CUSTOMER');
+    assert.equal(login.user.phone, customer.phone);
+    assert.equal(typeof login.token, 'string');
+  } finally {
+    User.findOne = originalFindOne;
+    User.create = originalCreate;
+  }
+});
+
+test('does not issue a widget session to a suspended account', async () => {
+  const originalFindOne = User.findOne;
+  const suspendedUser = {
+    _id: '000000000000000000000006',
+    name: 'Suspended Customer',
+    phone: '9876543210',
+    role: 'CUSTOMER',
+    status: 'SUSPENDED'
+  };
+  verifiedIdentifier = '919876543210';
+  User.findOne = async () => suspendedUser;
+
+  try {
+    const response = await fetch(`${baseUrl}/api/auth/verify-widget-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'verified-suspended-access-token' })
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { message: 'This account is suspended' });
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
 test('does not create a session when MSG91 verifies a non-Indian identifier', async () => {
   const originalFindOne = User.findOne;
   verifiedIdentifier = 'customer@example.com';

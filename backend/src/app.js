@@ -74,6 +74,12 @@ const createPhoneSession = async (res, phone, name) => {
   if (!user) {
     user = await User.create({ name: name || `Customer ${phone.slice(-4)}`, phone });
   }
+  if (user.status === 'SUSPENDED') {
+    const error = new Error('This account is suspended');
+    error.code = 'ACCOUNT_SUSPENDED';
+    error.status = 403;
+    throw error;
+  }
   const token = setSession(res, user);
   return { token, user: { id: user._id, name: user.name, phone: user.phone, role: user.role } };
 };
