@@ -22,6 +22,7 @@ const membershipRoutes = require('./membershipRoutes');
 const { createSessionToken } = require('./authTokens');
 const { createFrontendOriginPolicy } = require('./frontendOrigins');
 const { verifyGoogleIdToken } = require('./googleAuth');
+const { isMsg91Configured, sendMsg91Otp } = require('./msg91Otp');
 
 const app = express();
 app.use(helmet());
@@ -71,8 +72,8 @@ app.use('/api/memberships', membershipRoutes);
 
 app.post('/api/auth/send-otp', rateLimit({ windowMs: 60 * 1000, limit: 5 }), validate(z.object({
   phone: z.string().regex(/^[6-9]\d{9}$/)
-})), async (req, res) => {
-  if (!process.env.SMS_PROVIDER_API_KEY || !process.env.SMS_PROVIDER_URL) {
+})), async (req, res, next) => {
+  if (!isMsg91Configured()) {
     return res.status(503).json({ message: 'SMS provider is not configured', configured: false });
   }
   const request = createOtpRequest(req.body.phone);
@@ -81,15 +82,16 @@ app.post('/api/auth/send-otp', rateLimit({ windowMs: 60 * 1000, limit: 5 }), val
   const code = crypto.randomInt(100000, 1000000).toString();
   storeOtp(req.body.phone, code);
   try {
-    const response = await fetch(process.env.SMS_PROVIDER_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.SMS_PROVIDER_API_KEY}` },
-      body: JSON.stringify({ phone: `+91${req.body.phone}`, message: `Your KJR verification code is ${code}`, sender: process.env.SMS_PROVIDER_SENDER })
-    });
-    if (!response.ok) return res.status(502).json({ message: 'SMS provider rejected the OTP request', configured: true });
+    await sendMsg91Otp(req.body.phone, code);
     res.json({ message: 'OTP sent', configured: true, expiresInSeconds: 300 });
-  } catch {
-    res.status(502).json({ message: 'SMS provider could not be reached', configured: true });
+  } catch (error) {
+    if (error.code === 'MSG91_NOT_CONFIGURED') {
+      return res.status(503).json({ message: 'SMS provider is not configured', configured: false });
+    }
+    if (['MSG91_UNAVAILABLE', 'MSG91_INVALID_RESPONSE', 'MSG91_REJECTED'].includes(error.code)) {
+      return res.status(502).json({ message: 'MSG91 could not send the OTP', configured: true });
+    }
+    next(error);
   }
 });
 
@@ -99,7 +101,6 @@ app.post('/api/auth/verify-otp', validate(z.object({
   name: z.string().trim().min(2).optional()
 })), async (req, res, next) => {
   try {
-    if (!process.env.SMS_PROVIDER_API_KEY) return res.status(503).json({ message: 'SMS provider is not configured' });
     if (!verifyOtp(req.body.phone, req.body.otp)) return res.status(401).json({ message: 'Invalid or expired OTP' });
     let user = await User.findOne({ phone: req.body.phone });
     if (!user) {

@@ -34,8 +34,8 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `JWT_SECRET` | Session signing secret |
 | `FRONTEND_URL` | Allowed frontend origin |
-| `SMS_PROVIDER_URL` | Your SMS provider HTTP endpoint |
-| `SMS_PROVIDER_API_KEY` | SMS provider bearer credential |
+| `MSG91_AUTH_KEY` | MSG91 authkey; keep it only in Render |
+| `MSG91_OTP_TEMPLATE_ID` | Approved MSG91 OTP template ID containing `##OTP##` |
 | `CLOUDINARY_*` | Media upload credentials |
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID |
 | `PAYMENT_PROVIDER_*` | Real payment gateway credentials |
@@ -70,7 +70,8 @@ Set `MONGODB_URI` and `JWT_SECRET` before starting the backend. MongoDB Atlas an
 - Deploy `backend` to Render with all secrets configured in the Render environment, and set `FRONTEND_URL` to `https://wow-beauty-parlours.vercel.app` so credentialed browser requests are allowed. Additional exact origins can be listed in `FRONTEND_URLS`, comma-separated.
 - The frontend normalizes `VITE_API_URL` with or without the `/api` suffix and sends the OTP JWT as a Bearer token from tab-scoped session storage; the HTTP-only cookie remains enabled as a fallback.
 - Configure MongoDB Atlas network access and database credentials.
-- Configure Cloudinary, an SMS provider, Google OAuth, a payment provider, and transactional email before enabling those features.
+- Configure Cloudinary, MSG91, Google OAuth, a payment provider, and transactional email before enabling those features.
+- For SMS OTP, set `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID` in Render. The MSG91 OTP template must be approved for your DLT sender and contain `##OTP##`; the backend sends a six-digit code with a five-minute expiry and verifies it server-side. See MSG91's [SendOTP API documentation](https://docs.msg91.com/otp/sendotp).
 - Configure Cashfree with the owner's merchant credentials. Set `CASHFREE_ENVIRONMENT=SANDBOX` for testing or `PRODUCTION` after activation.
 - Register `https://<backend-host>/api/memberships/cashfree/webhook` in the Cashfree merchant dashboard.
 - Set `FRONTEND_PAYMENT_RETURN_URL` to the public `/memberships` page URL.

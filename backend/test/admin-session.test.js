@@ -110,8 +110,6 @@ test('accepts the OTP-issued admin bearer token over a stale cookie', async () =
 });
 
 test('OTP-issued admin JWT verifies the session and opens the protected dashboard', async () => {
-  const originalSmsKey = process.env.SMS_PROVIDER_API_KEY;
-  process.env.SMS_PROVIDER_API_KEY = 'test-sms-provider-key';
   const admin = {
     _id: '000000000000000000000001',
     name: 'Test Admin',
@@ -159,8 +157,6 @@ test('OTP-issued admin JWT verifies the session and opens the protected dashboar
     assert.equal((await dashboardResponse.json()).totalCustomers, 1);
   } finally {
     for (const [model, method, original] of originalMethods) model[method] = original;
-    if (originalSmsKey === undefined) delete process.env.SMS_PROVIDER_API_KEY;
-    else process.env.SMS_PROVIDER_API_KEY = originalSmsKey;
   }
 });
 

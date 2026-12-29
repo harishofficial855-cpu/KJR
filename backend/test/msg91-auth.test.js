@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const http = require('node:http');
+const test = require('node:test');
+
+process.env.NODE_ENV = 'production';
+process.env.FRONTEND_URL = 'http://localhost:5173';
+process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
+process.env.MSG91_AUTH_KEY = 'test-auth-key';
+process.env.MSG91_OTP_TEMPLATE_ID = 'test-template-id';
+
+const msg91 = require('../src/msg91Otp');
+const originalSendMsg91Otp = msg91.sendMsg91Otp;
+let sentRequest;
+msg91.sendMsg91Otp = async (phone, otp) => {
+  sentRequest = { phone, otp };
+};
+
+const app = require('../src/app');
+const { User } = require('../src/models');
+const server = http.createServer(app);
+let baseUrl;
+
+test.before(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.after(async () => {
+  msg91.sendMsg91Otp = originalSendMsg91Otp;
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+});
+
+test('successful MSG91 OTP delivery and verification issue a customer session', async () => {
+  const originalFindOne = User.findOne;
+  const originalCreate = User.create;
+  const user = {
+    _id: '000000000000000000000003',
+    name: 'Existing Customer',
+    phone: '9876543210',
+    role: 'CUSTOMER'
+  };
+  User.findOne = async () => null;
+  User.create = async () => user;
+
+  try {
+    const sendResponse = await fetch(`${baseUrl}/api/auth/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: user.phone })
+    });
+
+    assert.equal(sendResponse.status, 200);
+    assert.deepEqual(sentRequest.phone, user.phone);
+    assert.match(sentRequest.otp, /^\d{6}$/);
+    assert.equal((await sendResponse.json()).configured, true);
+
+    const verifyResponse = await fetch(`${baseUrl}/api/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: user.phone, otp: sentRequest.otp })
+    });
+    const session = await verifyResponse.json();
+    assert.equal(verifyResponse.status, 200);
+    assert.equal(session.user.role, 'CUSTOMER');
+    assert.equal(typeof session.token, 'string');
+  } finally {
+    User.findOne = originalFindOne;
+    User.create = originalCreate;
+  }
+});
